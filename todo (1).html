@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-do list</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+<div class="max-w-3xl mx-auto px-5 py-10">
+
+    <header class="text-center mb-10">
+        <h1 class="text-4xl font-extrabold text-indigo-700 tracking-tight">TO-DO LIST</h1>
+        <p class="text-slate-500 mt-2">Organise your tasks. Stay productive.</p>
+    </header>
+
+    <main class="space-y-8">
+
+        <!-- Save / load bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3 rounded-2xl shadow-md">
+            <p id="save-status" role="status" class="text-sm text-slate-500"></p>
+            <div class="flex gap-2">
+                <button type="button" id="save-file"
+                    class="text-sm font-semibold px-4 py-2 rounded-lg border border-indigo-300 text-indigo-700 hover:bg-indigo-50 transition">
+                    Save to file
+                </button>
+                <button type="button" id="load-file"
+                    class="text-sm font-semibold px-4 py-2 rounded-lg border border-indigo-300 text-indigo-700 hover:bg-indigo-50 transition">
+                    Load from file
+                </button>
+                <input type="file" id="load-input" accept=".json,application/json" class="hidden">
+            </div>
+        </div>
+
+        <!-- Create a task -->
+        <section class="bg-white p-6 rounded-2xl shadow-md">
+            <h2 class="text-xl font-bold mb-5">Create a Task</h2>
+
+            <form id="task-form" class="space-y-5">
+                <div>
+                    <label for="task-title" class="block text-sm font-semibold mb-2">Task</label>
+                    <input type="text" id="task-title" name="title" required maxlength="120" autocomplete="off"
+                        placeholder="What needs doing?"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+
+                <div>
+                    <label for="task-date" class="block text-sm font-semibold mb-2">Due date</label>
+                    <input type="date" id="task-date" name="date" required
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+
+                <div>
+                    <label for="task-priority" class="block text-sm font-semibold mb-2">Priority Level</label>
+                    <select id="task-priority" name="priority" required
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 bg-white outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                        <option value="" disabled selected>-- Choose Priority --</option>
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
+                    </select>
+                </div>
+
+                <button type="submit"
+                    class="w-full bg-indigo-600 text-white font-semibold py-3 rounded-lg hover:bg-indigo-700 active:scale-95 transition duration-200">
+                    Add task
+                </button>
+            </form>
+        </section>
+
+        <!-- Pending tasks -->
+        <section class="bg-white p-6 rounded-2xl shadow-md">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-xl font-bold">My Tasks</h2>
+                <span id="pending-count" class="bg-indigo-100 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full">0 Tasks</span>
+            </div>
+            <ul id="pending-list" class="space-y-3"></ul>
+            <p id="pending-empty" class="hidden text-sm text-slate-400 text-center py-4">Nothing to do. Add a task above.</p>
+        </section>
+
+        <!-- Completed tasks -->
+        <section class="bg-white p-6 rounded-2xl shadow-md">
+            <div class="flex items-center justify-between mb-5">
+                <h2 class="text-xl font-bold text-green-700">Completed Tasks</h2>
+                <span id="done-count" class="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full">0 Completed</span>
+            </div>
+            <ul id="done-list" class="space-y-3"></ul>
+            <p id="done-empty" class="hidden text-sm text-slate-400 text-center py-4">Finished tasks will show up here.</p>
+            <button type="button" id="clear-done"
+                class="hidden mt-5 text-sm font-semibold text-slate-500 hover:text-red-600 transition">
+                Clear completed
+            </button>
+        </section>
+
+    </main>
+
+    <footer class="text-center mt-10 text-sm text-slate-400">
+        <p>Stay focused. Get things done.</p>
+    </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORE_KEY = 'todo.tasks.v1';
+  const PRIORITY = {
+    urgent: { label: 'Urgent', cls: 'bg-red-100 text-red-700' },
+    high:   { label: 'High',   cls: 'bg-orange-100 text-orange-700' },
+    medium: { label: 'Medium', cls: 'bg-amber-100 text-amber-700' },
+    low:    { label: 'Low',    cls: 'bg-slate-200 text-slate-600' },
+  };
+
+  // Your original list, used the first time the page opens.
+  const STARTER = {
+    pending: [
+      'Create the HTML structure.',
+      'Design a responsive interface using CSS or Tailwind CSS.',
+      'Add an input field for expense descriptions.',
+      'Add an input field for expense amounts.',
+      'Create categories (Food, Transport, Bills, Shopping).',
+      'Use JavaScript to add expenses dynamically.',
+      'Calculate and display total expenses.',
+      'Add functionality to delete an expense.',
+      'Store expenses in Local Storage.',
+      'Display a list of recorded expenses.',
+    ],
+    done: ['Learn HTML semantic elements', 'Practise CSS Flexbox'],
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  function starterTasks() {
+    return [
+      ...STARTER.pending.map((title) => ({ id: newId(), title, date: '', priority: '', done: false })),
+      ...STARTER.done.map((title) => ({ id: newId(), title, date: '', priority: '', done: true })),
+    ];
+  }
+
+  let storageOk = true;
+  let startNote = 'Your tasks save automatically in this browser.';
+
+  function load() {
+    let raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (err) { storageOk = false; }
+    if (raw !== null) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          startNote = `Loaded ${parsed.length} saved ${parsed.length === 1 ? 'task' : 'tasks'} from this browser.`;
+          return parsed;
+        }
+      } catch (err) { /* unreadable data: fall back to the starter list */ }
+    }
+    return starterTasks();
+  }
+
+  function setStatus(message, warn = false) {
+    const node = $('save-status');
+    node.textContent = message;
+    node.className = warn ? 'text-sm text-red-600 font-semibold' : 'text-sm text-slate-500';
+  }
+
+  // Saves to the browser's localStorage. Returns true on success.
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(tasks));
+      storageOk = true;
+      setStatus(`Saved at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+      return true;
+    } catch (err) {
+      storageOk = false;
+      setStatus('Could not save in this browser. Use "Save to file" to keep your tasks.', true);
+      return false;
+    }
+  }
+
+  let tasks = load();
+
+  // ---------- Helpers ----------
+  const el = (tag, className = '', text = null, attrs = {}) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== null) node.textContent = text; // textContent: task text can never inject HTML
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+    return node;
+  };
+
+  const todayStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const formatDate = (str) => {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  function metaLine(task) {
+    const meta = el('span', 'flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500');
+    if (task.priority && PRIORITY[task.priority]) {
+      const p = PRIORITY[task.priority];
+      meta.append(el('span', `px-2 py-0.5 rounded-full font-bold ${p.cls}`, p.label));
+    }
+    if (task.date) {
+      const overdue = !task.done && task.date < todayStr();
+      meta.append(el('span', overdue ? 'text-red-600 font-semibold' : '', overdue ? `Overdue: ${formatDate(task.date)}` : `Due ${formatDate(task.date)}`));
+    }
+    return meta;
+  }
+
+  function deleteButton(task) {
+    const btn = el('button', 'text-slate-400 hover:text-red-600 transition px-2 text-lg leading-none', '\u2715', {
+      type: 'button', 'aria-label': `Delete "${task.title}"`,
+    });
+    btn.addEventListener('click', () => {
+      tasks = tasks.filter((t) => t.id !== task.id);
+      save();
+      render();
+    });
+    return btn;
+  }
+
+  function taskItem(task) {
+    const li = el('li', task.done
+      ? 'flex items-center gap-3 p-4 bg-green-50 rounded-lg'
+      : 'flex items-center gap-3 p-4 bg-slate-50 rounded-lg hover:bg-indigo-50 transition');
+
+    const box = el('input', `w-5 h-5 shrink-0 cursor-pointer ${task.done ? 'accent-green-600' : 'accent-indigo-600'}`, null, {
+      type: 'checkbox', id: `task-${task.id}`,
+    });
+    box.checked = task.done;
+    box.addEventListener('change', () => {
+      task.done = box.checked;
+      save();
+      render();
+    });
+
+    const label = el('label', 'flex-1 cursor-pointer', null, { for: `task-${task.id}` });
+    label.append(el('span', task.done ? 'text-sm text-slate-500 line-through' : 'text-sm font-medium', task.title));
+    if (task.date || task.priority) label.append(el('br'), metaLine(task));
+
+    li.append(box, label, deleteButton(task));
+    return li;
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    const pending = tasks.filter((t) => !t.done);
+    const done = tasks.filter((t) => t.done);
+
+    $('pending-list').replaceChildren(...pending.map(taskItem));
+    $('done-list').replaceChildren(...done.map(taskItem));
+
+    $('pending-count').textContent = `${pending.length} ${pending.length === 1 ? 'Task' : 'Tasks'}`;
+    $('done-count').textContent = `${done.length} Completed`;
+    $('pending-empty').classList.toggle('hidden', pending.length > 0);
+    $('done-empty').classList.toggle('hidden', done.length > 0);
+    $('clear-done').classList.toggle('hidden', done.length === 0);
+  }
+
+  // ---------- Events ----------
+  const form = $('task-form');
+  const resetForm = () => {
+    form.reset();
+    $('task-date').value = todayStr();
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = $('task-title').value.trim();
+    if (!title) { $('task-title').focus(); return; }
+    tasks.push({
+      id: newId(),
+      title,
+      date: $('task-date').value,
+      priority: $('task-priority').value,
+      done: false,
+    });
+    save();
+    render();
+    resetForm();
+    $('task-title').focus();
+  });
+
+  $('clear-done').addEventListener('click', () => {
+    tasks = tasks.filter((t) => !t.done);
+    save();
+    render();
+  });
+
+  // ---------- Save to / load from a file ----------
+  $('save-file').addEventListener('click', () => {
+    const data = { app: 'todo-list', version: 1, exportedAt: new Date().toISOString(), tasks };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = el('a', '', null, { href: url, download: `todo-tasks-${todayStr()}.json` });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(`Saved ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} to a file.`);
+  });
+
+  const readFile = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
+
+  $('load-file').addEventListener('click', () => $('load-input').click());
+  $('load-input').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // lets you pick the same file again later
+    if (!file) return;
+    try {
+      const data = JSON.parse(await readFile(file));
+      const list = Array.isArray(data) ? data : data && data.tasks;
+      if (!Array.isArray(list)) throw new Error('Not a task list');
+      const clean = list
+        .filter((t) => t && typeof t.title === 'string' && t.title.trim())
+        .map((t) => ({
+          id: newId(),
+          title: t.title.trim().slice(0, 120),
+          date: typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : '',
+          priority: typeof t.priority === 'string' && Object.hasOwn(PRIORITY, t.priority) ? t.priority : '',
+          done: t.done === true,
+        }));
+      if (tasks.length && !confirm(`Replace your ${tasks.length} current tasks with the ${clean.length} in "${file.name}"?`)) return;
+      tasks = clean;
+      render();
+      if (save()) setStatus(`Loaded ${clean.length} ${clean.length === 1 ? 'task' : 'tasks'} from ${file.name}.`);
+    } catch (err) {
+      setStatus(`Could not read "${file.name}". Choose a file made with "Save to file".`, true);
+    }
+  });
+
+  resetForm();
+  render();
+  if (storageOk) setStatus(startNote);
+  else setStatus('This browser is blocking storage, so tasks will not persist. Use "Save to file" to keep them.', true);
+})();
+</script>
+</body>
+</html>
